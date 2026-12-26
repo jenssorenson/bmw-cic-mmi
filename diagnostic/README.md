@@ -64,8 +64,10 @@ CarPlay plugin only. It cannot establish factory CarPlay entitlement.
 
 ## Execution and provenance
 
-The original shell probe runs via the factory hook. It changes directory to
-/fs/usb0, requires the marker and QNX SuperH, refuses existing reports and
+The original shell probe runs via the factory hook. It checks numbered usb and umass mounts
+under /fs and /mnt for CIC.TAG and copie_scr.sh. Connect only one prepared
+reader. It logs START before checking QNX SuperH. STOP OS or STOP ARCH
+means the platform check failed or uname was unavailable. It refuses existing reports and
 uses relative, non-clobbering output. It assumes a genuine FAT mount and
 trusted system utilities. No paths are supplied by the user. Shell builtins
 control flow and write fixed report names. Standard errors go to /dev/null.

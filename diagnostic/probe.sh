@@ -4,18 +4,34 @@ LC_ALL=C
 export PATH LC_ALL
 set -f
 exec 2>/dev/null
-cd /fs/usb0 || exit 1
+# Expand only known USB mount patterns. Require both package files.
+found=no
+set +f
+for volume in /fs/usb[0-9]* /mnt/usb[0-9]* /fs/umass[0-9]* /mnt/umass[0-9]*; do
+    [ -f "$volume/CIC.TAG" ] && [ -f "$volume/copie_scr.sh" ] || continue
+    read mark < "$volume/CIC.TAG" || continue
+    [ "$mark" = CICINFO-USB-1 ] || continue
+    cd "$volume" || exit 1
+    found=yes
+    break
+done
+set -f
+[ "$found" = yes ] || exit 1
 read mark < CIC.TAG || exit 1
 [ "$mark" = CICINFO-USB-1 ] || exit 1
-[ "$(uname -s)" = QNX ] || exit 2
-arch=$(uname -m)
-case "$arch" in sh|sh4|SH4|SH|shle|sh4le) ;; *) exit 2;; esac
 for f in DIAGNOSTIC.LOG CICINFO.TXT CICINFO.JSON COMPATIBILITY.TXT; do
     [ ! -e "$f" ] || exit 3
 done
 set -C
 exec 3>DIAGNOSTIC.LOG || exit 4
 printf "START\n" >&3 || exit 4
+stop_platform() {
+    printf 'STOP %s\n' "$1" >&3
+    exit 2
+}
+[ "$(uname -s)" = QNX ] || stop_platform OS
+arch=$(uname -m)
+case "$arch" in sh|sh4|SH4|SH|shle|sh4le) ;; *) stop_platform ARCH;; esac
 h=/usr/Hmi/bin/HmiMain
 d=/mnt/EFS_RO/DSP/DM642/dvd_dm642.bin
 fingerprint() {

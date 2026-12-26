@@ -21,7 +21,7 @@ class Probe(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
-        self.usb = root / "stick"
+        self.usb = root / "umass20100t12"
         self.bin = root / "commands"
         self.bin.mkdir()
         self.hmi = root / "HmiMain"
@@ -30,7 +30,7 @@ class Probe(unittest.TestCase):
             archive.extractall(self.usb)
         raw = build.transform((self.usb / "copie_scr.sh").read_bytes()).decode()
         self.assertEqual(raw, build.render())
-        self.script = (raw.replace("/fs/usb0", str(self.usb))
+        self.script = (raw.replace("/fs/", str(root) + "/fs/").replace("/mnt/usb", str(root) + "/usb").replace("/mnt/umass", str(root) + "/umass")
                        .replace("/usr/Hmi/bin/HmiMain", str(self.hmi))
                        .replace("/mnt/EFS_RO/DSP/DM642/dvd_dm642.bin", str(self.dsp))
                        .replace(next(x for x in raw.splitlines() if x.startswith("PATH=")),
@@ -107,3 +107,16 @@ class Probe(unittest.TestCase):
         (self.usb / "CIC.TAG").unlink()
         self.assertNotEqual(self.invoke(), 0)
         self.assertFalse((self.usb / "DIAGNOSTIC.LOG").exists())
+
+    def test_platform_stop(self):
+        self.stub("uname", "echo Linux")
+        self.assertEqual(self.invoke(), 2)
+        self.assertEqual((self.usb / "DIAGNOSTIC.LOG").read_text(), "START\nSTOP OS\n")
+        self.assertFalse((self.usb / "CICINFO.JSON").exists())
+
+    def test_original_mount(self):
+        old = self.usb.parent / "fs/usb0"
+        old.parent.mkdir()
+        self.usb.rename(old)
+        self.usb = old
+        self.assertEqual(self.report()["2026.12.16"], "tested")
