@@ -1,0 +1,27 @@
+name: E70 host checks
+on:
+  push:
+    branches: [integration]
+  pull_request:
+    branches: [integration, e70-stable]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -m unittest discover -s maintenance/tests -v
+      - name: Candidate policy
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            python3 maintenance/policy_check.py "$BASE"
+          else
+            python3 maintenance/policy_check.py
+          fi

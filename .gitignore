@@ -4,3 +4,17 @@ out/
 build*/
 *.o
 __pycache__/
+
+# Local authentication identities and private inputs (never commit)
+*.key
+*.KEY
+*.pk8
+*.p12
+*.pfx
+*.pem
+*.crt
+*.CRT
+*.p7b
+fs0.img
+.env
+.env.*

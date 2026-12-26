@@ -1,0 +1,10 @@
+{
+  "wdijahah/bmw-cic-mmi": {
+    "main": "0c9c3b160d7c8b5ddc32083ad2b8d2b08844048f",
+    "latest": "2026.12.19-pr3dev"
+  },
+  "josemalm32/bmw-cic-androidauto": {
+    "main": "f689dfac28a10ce87443c3da4023b19fdb5a1416",
+    "latest": "1.1.4-rc2"
+  }
+}
