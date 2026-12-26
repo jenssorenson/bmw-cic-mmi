@@ -1,0 +1,85 @@
+# CICINFO • experimental E70 USB diagnostic
+
+Host tested only. The owner accepts uncertainty about factory launcher writes.
+The launcher runs before this script and can have effects outside its control.
+Do not use if that risk is unacceptable. No installation or coding is required.
+
+## Prepare a dedicated empty FAT32 volume
+
+Use a single FAT32 partition on a USB stick or USB SD reader. An existing
+prepared card needs no reformatting. Reader support on the CIC is unverified.
+Keep at least 1 MiB free. Never combine this with another installer.
+Compare the ZIP hash to CICINFO.zip.sha256 before extraction.
+
+* macOS — in Terminal run `shasum -a 256 CICINFO.zip`, then
+  `unzip CICINFO.zip -d /Volumes/CICINFO`. Eject in Finder.
+* Linux — run `sha256sum -c CICINFO.zip.sha256`, then
+  `unzip CICINFO.zip -d /media/$USER/CICINFO`. Eject in Files.
+* Windows — run `Get-FileHash .\CICINFO.zip -Algorithm SHA256` in PowerShell.
+  In Explorer select Extract All and choose the drive root, such as E:\.
+  Use Safely Remove Hardware.
+
+Adjust the mount path for your computer. Verify copie_scr.sh, CIC.TAG,
+PROFILES.CSV and README.TXT are directly at the root. Keep the encoded script
+unchanged. Encoding does not authenticate it. Keep the card under your control.
+
+## Parked test
+
+1. Park securely, select Park and set the parking brake. Maintain adequate
+   battery charge. Leave the reader unplugged while iDrive starts.
+2. Once the normal menu is responsive, insert the reader in the glovebox USB
+   port, not the console media port. Leave iDrive alone. No on-screen message,
+   restart or menu is expected. If an installer appears do not select anything.
+3. Allow at least five minutes and wait for activity to cease. Timing and LED
+   behavior are unverified. For removal, turn the vehicle off normally and
+   allow full vehicle sleep with the reader attached. Remove only once the
+   port is powered down. If power or activity is uncertain, leave connected
+   until shutdown is confirmed. Do not force a reboot.
+4. On a computer require all four outputs, readable CICINFO.TXT and
+   COMPATIBILITY.TXT, valid CICINFO.JSON and a DIAGNOSTIC.LOG ending in
+   COMPLETE. A light or elapsed time alone cannot confirm success. Missing or
+   partial output is inconclusive. Archive results privately and remove all
+   four outputs on the computer before retrying. Never commit vehicle output.
+
+## Interpreting results
+
+All JSON values are strings. Checksums use POSIX cksum CRC and sizes are
+bytes. A missing tool or file can leave unknowns. The file at
+/usr/Hmi/bin/HmiMain may be absent or different from the running image.
+The DSP file is /mnt/EFS_RO/DSP/DM642/dvd_dm642.bin. Neither identifies a
+loaded image conclusively. Matching the build string and DSP length only
+selects an upstream profile. No checksum mapping is assumed. Unsupported HMI
+builds remain unsupported even if the DSP differs. No profile is inferred
+from year, PDC, MX or TX. No hardware class, part numbers, DSP version,
+coding, screen or audio settings are inferred from indirect evidence.
+
+PROFILES.CSV records upstream facts from the Supported HmiMain builds table
+at https://github.com/wdijahah/bmw-cic-mmi/blob/COMMIT/cpl/README.md
+(replace COMMIT with the row's commit). Tested means upstream in-car testing,
+untested means supported without car testing, unsupported means explicitly
+excluded. Yellow means untested in 2026.12.16 and 2026.12.19-pr2, but
+supported and not recommended in 2026.12.19-pr3dev. Both newer versions are
+prereleases. Other versions are unknown. This assesses the upstream native
+CarPlay plugin only. It cannot establish factory CarPlay entitlement.
+
+## Execution and provenance
+
+The original shell probe runs via the factory hook. It changes directory to
+/fs/usb0, requires the marker and QNX SuperH, refuses existing reports and
+uses relative, non-clobbering output. It assumes a genuine FAT mount and
+trusted system utilities. No paths are supplied by the user. Shell builtins
+control flow and write fixed report names. Standard errors go to /dev/null.
+uname reads platform details. cksum or wc reads the two files. strings and
+awk filter HMI text in memory. For recognized supported profiles, pidin info
+and df -k report only selected CPU, free memory and hbdebug free space fields.
+Unknown and unsupported profiles skip these optional queries. No raw command
+output, logs, private records, FS0, temporary files, global sync, remount,
+service actions, DSP helpers or installer code are requested. Utility internals
+and QNX shell behavior remain unverified. A write failure can leave partial
+files. The final marker does not guarantee physical media flush.
+
+Build from repo root with `python3 diagnostic/build.py out`. No QNX SDK.
+The existing aa/tools/encdec_sh.py host encoder is used as in cpl/tools/build.py
+at jenssorenson/bmw-cic-mmi commit 56ffa77b4c50db630d14301af2010a4183eaaf69.
+See aa/LICENSE.md (PolyForm Noncommercial 1.0.0), cpl/LICENSE and NOTICE.
+No upstream executable or encoder source is shipped. Personal experimental use.

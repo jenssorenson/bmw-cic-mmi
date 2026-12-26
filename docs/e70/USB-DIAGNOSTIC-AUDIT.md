@@ -22,4 +22,14 @@ Review stopped at disqualifying operations. No full dependency certification, ta
 
 Temporary execution files under CIC `/tmp` are authorized if volatile. Diagnostic output remains USB-only. The [CarPlay helper source](https://github.com/wdijahah/bmw-cic-mmi/blob/0c9c3b160d7c8b5ddc32083ad2b8d2b08844048f/cpl/src/dsp/dspload/dspload.c#L514-L515) identifies shared memory on the CIC it describes. The [Android Auto copy](https://github.com/josemalm32/bmw-cic-androidauto/blob/f689dfac28a10ce87443c3da4023b19fdb5a1416/src/cpldspload/dspload.c#L513-L514) repeats this observation. Neither verifies the backing store on this E70.
 
-[Upstream issue 250](https://github.com/wdijahah/bmw-cic-mmi/issues/250) reports a separate script running on an E92. This supports separating the payload from the installer. It provides no complete trace of the factory launcher's writes on the target E70. Even a payload avoiding temporary files entirely cannot check effects that precede its first instruction. The remaining prerequisite is evidence covering factory launch and cleanup on the applicable firmware, including destinations and persistence of any writes. Keep the package on hold.
+[Upstream issue 250](https://github.com/wdijahah/bmw-cic-mmi/issues/250) reports a separate script running on an E92. This supports separating the payload from the installer. It provides no complete trace of the factory launcher's writes on the target E70. Even a payload avoiding temporary files entirely cannot check effects that precede its first instruction. The remaining prerequisite is evidence covering factory launch and cleanup on the applicable firmware, including destinations and persistence of any writes. This initial hold was superseded by the owner decision below.
+
+## Owner decision and standalone probe
+
+The owner subsequently accepted the factory launcher uncertainty specifically
+for a USB-only script. The prohibition on using either installer remains.
+See [the probe audit and parked procedure](../../diagnostic/README.md).
+Host simulation in maintenance/tests/test_cicinfo.py runs in the existing
+E70 host checks workflow. The build uses Python only. No target test or
+stable promotion. Remove the reader after shutdown to discontinue use.
+Revert the probe commit to remove the host tooling.

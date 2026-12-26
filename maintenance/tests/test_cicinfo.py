@@ -1,0 +1,109 @@
+"""Simulate the decoded probe with isolated host paths and commands."""
+import json
+from pathlib import Path
+import resource
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from diagnostic import build
+
+GOOD = "CIC_L6_1107 B1107-501-1123S Build 46"
+BAD = "CIC_L6_Release B0903-500-0846A Build 43"
+
+
+class Probe(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.usb = root / "stick"
+        self.bin = root / "commands"
+        self.bin.mkdir()
+        self.hmi = root / "HmiMain"
+        self.dsp = root / "dvd_dm642.bin"
+        with zipfile.ZipFile(build.package(root)) as archive:
+            archive.extractall(self.usb)
+        raw = build.transform((self.usb / "copie_scr.sh").read_bytes()).decode()
+        self.assertEqual(raw, build.render())
+        self.script = (raw.replace("/fs/usb0", str(self.usb))
+                       .replace("/usr/Hmi/bin/HmiMain", str(self.hmi))
+                       .replace("/mnt/EFS_RO/DSP/DM642/dvd_dm642.bin", str(self.dsp))
+                       .replace(next(x for x in raw.splitlines() if x.startswith("PATH=")),
+                                "PATH=" + str(self.bin)))
+        for cmd in ("strings", "awk", "wc", "cksum"):
+            (self.bin / cmd).symlink_to(shutil.which(cmd))
+        self.stub("uname", 'case "$1" in -s) echo QNX;; -m) echo shle;; -r) echo 6.3.2;; esac')
+        self.stub("pidin", 'echo SH7785; echo FreeMem: 32M; echo SECRET')
+        self.stub("df", 'echo disk 300 100 200 33% /mnt/hbdebug')
+        self.hmi.write_bytes(b"SECRET\0" + GOOD.encode() + b"\0")
+        self.dsp.write_bytes(bytes(2363004))
+
+    def stub(self, name, code):
+        p = self.bin / name
+        p.write_text("#!/bin/sh\n" + code + "\n")
+        p.chmod(0o700)
+
+    def invoke(self, limit=None):
+        def restrict():
+            resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
+        return subprocess.run(["/bin/sh", "-c", self.script], timeout=5,
+                              preexec_fn=restrict if limit else None).returncode
+
+    def report(self):
+        self.assertEqual(self.invoke(), 0)
+        for name in ("CICINFO.JSON", "CICINFO.TXT", "COMPATIBILITY.TXT", "DIAGNOSTIC.LOG"):
+            self.assertNotIn("SECRET", (self.usb / name).read_text())
+        self.assertEqual((self.usb / "DIAGNOSTIC.LOG").read_text(), "START\nCOMPLETE\n")
+        return json.loads((self.usb / "CICINFO.JSON").read_text())
+
+    def test_known(self):
+        r = self.report()
+        self.assertEqual(r["2026.12.16"], "tested")
+        self.assertEqual(r["processor"], "SH7785")
+        self.assertTrue(r["dsp_cksum"].isdigit())
+        self.assertNotEqual(self.invoke(), 0)
+
+    def test_unsupported(self):
+        self.hmi.write_text(BAD)
+        self.assertEqual(self.report()["2026.12.16"], "unsupported")
+
+    def test_changed_legend(self):
+        self.hmi.write_text("CIC_L6_1009 B1009-500-1019C Build 91")
+        self.dsp.write_bytes(bytes(2356132))
+        self.assertEqual(self.report()["2026.12.19-pr3dev"], "not-recommended")
+
+    def test_mismatch(self):
+        self.dsp.write_bytes(b"x")
+        self.assertEqual(self.report()["2026.12.16"], "unknown")
+
+    def test_missing(self):
+        self.hmi.unlink()
+        self.dsp.unlink()
+        self.assertEqual(self.report()["hmi_bytes"], "unknown")
+
+    def test_missing_commands(self):
+        for cmd in ("cksum", "awk", "strings"):
+            (self.bin / cmd).unlink()
+        r = self.report()
+        self.assertEqual(r["dsp_bytes"], "2363004")
+        self.assertEqual(r["hmi_file_build"], "unknown")
+
+    def test_space_limit(self):
+        self.assertNotEqual(self.invoke(64), 0)
+        self.assertNotIn("COMPLETE", (self.usb / "DIAGNOSTIC.LOG").read_text())
+
+    def test_interruption(self):
+        self.script = self.script.replace("h=/", "exit 9\nh=/", 1)
+        self.assertEqual(self.invoke(), 9)
+        self.assertNotEqual(self.invoke(), 0)
+        self.assertEqual((self.usb / "DIAGNOSTIC.LOG").read_text(), "START\n")
+
+    def test_wrong_device(self):
+        (self.usb / "CIC.TAG").unlink()
+        self.assertNotEqual(self.invoke(), 0)
+        self.assertFalse((self.usb / "DIAGNOSTIC.LOG").exists())
