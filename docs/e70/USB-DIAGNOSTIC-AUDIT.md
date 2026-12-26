@@ -17,3 +17,9 @@ Before reconsidering, verify launcher behavior for the target firmware and a rel
 CIC Professional is unconfirmed. MX-003.004.031 and TX-003.004.031 do not establish an exact HmiMain and DSP pair. Hardware, build fingerprints and compatibility with 2026.12.16 and later releases remain unknown. Rear PDC wiring faults provide no firmware evidence.
 
 Review stopped at disqualifying operations. No full dependency certification, target build, simulated report tests or vehicle execution. Existing host maintenance checks cover repository policy only. No payload or release. No code copied (CarPlay GPLv3 license file, combined menu and Android Auto PolyForm Noncommercial 1.0.0). Roll back by reverting this documentation change.
+
+## Follow-up on temporary storage
+
+Temporary execution files under CIC `/tmp` are authorized if volatile. Diagnostic output remains USB-only. The [CarPlay helper source](https://github.com/wdijahah/bmw-cic-mmi/blob/0c9c3b160d7c8b5ddc32083ad2b8d2b08844048f/cpl/src/dsp/dspload/dspload.c#L514-L515) identifies shared memory on the CIC it describes. The [Android Auto copy](https://github.com/josemalm32/bmw-cic-androidauto/blob/f689dfac28a10ce87443c3da4023b19fdb5a1416/src/cpldspload/dspload.c#L513-L514) repeats this observation. Neither verifies the backing store on this E70.
+
+[Upstream issue 250](https://github.com/wdijahah/bmw-cic-mmi/issues/250) reports a separate script running on an E92. This supports separating the payload from the installer. It provides no complete trace of the factory launcher's writes on the target E70. Even a payload avoiding temporary files entirely cannot check effects that precede its first instruction. The remaining prerequisite is evidence covering factory launch and cleanup on the applicable firmware, including destinations and persistence of any writes. Keep the package on hold.
