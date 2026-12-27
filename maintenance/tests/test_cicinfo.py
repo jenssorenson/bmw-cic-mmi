@@ -131,3 +131,18 @@ class Probe(unittest.TestCase):
         log.touch()
         self.assertNotEqual(self.invoke(), 0)
         self.assertEqual(log.read_bytes(), b"")
+
+    def test_direct_usb_path_without_directory_listing(self):
+        # Model a mount reachable by name but absent from wildcard expansion.
+        self.script = self.script.replace("set +f", "set -f")
+        self.test_original_mount()
+
+    def test_direct_umass_path_without_directory_listing(self):
+        self.script = self.script.replace("set +f", "set -f")
+        self.assertEqual(self.report()["2026.12.16"], "tested")
+
+    def test_other_numbered_mount(self):
+        other = self.usb.parent / "umass30100t11"
+        self.usb.rename(other)
+        self.usb = other
+        self.assertEqual(self.report()["2026.12.16"], "tested")

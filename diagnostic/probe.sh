@@ -7,7 +7,8 @@ exec 2>/dev/null
 # Expand only known USB mount patterns. Require both package files.
 found=no
 set +f
-for volume in /fs/usb[0-9]* /mnt/usb[0-9]* /fs/umass[0-9]* /mnt/umass[0-9]*; do
+for volume in /fs/usb0 /fs/usb1 /fs/usb2 /mnt/usb0 /mnt/usb1 /fs/umass0 /fs/umass1 /mnt/umass0 /mnt/umass1 /mnt/umass20100t12 \
+    /fs/usb[0-9]* /mnt/usb[0-9]* /fs/umass[0-9]* /mnt/umass[0-9]*; do
     [ -f "$volume/CIC.TAG" ] && [ -f "$volume/copie_scr.sh" ] || continue
     read mark < "$volume/CIC.TAG" || continue
     [ "$mark" = CICINFO-USB-1 ] || continue

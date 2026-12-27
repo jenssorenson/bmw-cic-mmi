@@ -95,3 +95,13 @@ fingerprint attempts returned, including when a file was absent. REPORTS
 precedes report creation. Only COMPLETE plus valid reports indicates success.
 An empty log cannot distinguish shell failure from interrupted writes or
 unflushed media. Archive and clear old reports on the computer before retrying.
+
+## Version 4 USB discovery
+
+Versions 2 and 3 relied on wildcard matches before the first log entry.
+Version 4 also checks named USB paths from the Android Auto entry cited in
+the audit and /mnt/umass20100t12 from https://github.com/wdijahah/bmw-cic-mmi/issues/250.
+Both package files and the marker are still required. Disabling wildcard
+expansion in host tests reproduces a silent exit in v3 and succeeds on those
+two tested paths in v4. This does not establish how the E70 lists mounts or
+whether the launcher ran. No additional vehicle data is collected.
