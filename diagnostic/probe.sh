@@ -51,8 +51,17 @@ if processor=$(uname -p); then
     record_id UNAME_P "$processor"
 else
     stage "UNAME_P ERROR $?"
+    processor=
 fi
-case "$arch" in sh|sh4|SH4|SH|shle|sh4le) ;; *) stop_platform ARCH;; esac
+machine=$arch
+case "$arch" in
+    HB_SH7785)
+        [ "$processor" = shle ] || stop_platform ARCH
+        arch=$processor
+        ;;
+    sh|sh4|SH4|SH|shle|sh4le) ;;
+    *) stop_platform ARCH ;;
+esac
 stage PLATFORM_OK
 h=/usr/Hmi/bin/HmiMain
 d=/mnt/EFS_RO/DSP/DM642/dvd_dm642.bin
@@ -120,6 +129,7 @@ field dsp_identifier unknown
 field dsp_bytes "$ds"
 field dsp_cksum "$dc"
 field qnx "$os"
+field machine "$machine"
 field architecture "$arch"
 field processor "${cpu:-unknown}"
 field free_ram "${ram:-unknown}"

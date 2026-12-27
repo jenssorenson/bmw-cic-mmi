@@ -115,3 +115,10 @@ Only letters, digits and . _ + / - are allowed. No hostname or raw errors
 are requested for logging. The processor response is informational only.
 A failed or unrecognized machine check still ends at STOP ARCH before
 firmware reads. In that case only DIAGNOSTIC.LOG is expected.
+
+## Version 6 machine check
+
+On QNX, HB_SH7785 requires a successful uname -p returning exactly shle.
+The report records machine and architecture separately. Earlier generic
+SuperH matches remain unchanged. Passing this gate permits diagnostic reads
+only. It establishes neither the CIC hardware tier nor CarPlay compatibility.

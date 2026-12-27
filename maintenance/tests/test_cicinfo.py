@@ -169,3 +169,20 @@ class Probe(unittest.TestCase):
         self.stub("uname", 'case "$1" in -s) echo QNX;; -m) echo shle;; -p) exit 1;; esac')
         self.assertEqual(self.invoke(), 0)
         self.assertIn("UNAME_P ERROR 1\nPLATFORM_OK", (self.usb / "DIAGNOSTIC.LOG").read_text())
+
+    def test_hb_superh(self):
+        self.stub("uname", 'case "$1" in -s) echo QNX;; -m) echo HB_SH7785;; -p) echo shle;; esac')
+        self.assertEqual(self.invoke(), 0)
+        r = json.loads((self.usb / "CICINFO.JSON").read_text())
+        self.assertEqual((r["machine"], r["architecture"]), ("HB_SH7785", "shle"))
+        self.assertTrue((self.usb / "DIAGNOSTIC.LOG").read_text().endswith("COMPLETE\n"))
+
+    def test_hb_requires_successful_matching_processor(self):
+        for reply in ("echo shbe", "exit 0", "echo shle; exit 1"):
+            with self.subTest(reply=reply):
+                self.stub("uname", 'case "$1" in -s) echo QNX;; -m) echo HB_SH7785;; -p) ' + reply + ';; esac')
+                self.assertEqual(self.invoke(), 2)
+                log = self.usb / "DIAGNOSTIC.LOG"
+                self.assertTrue(log.read_text().endswith("STOP ARCH\n"))
+                self.assertFalse((self.usb / "CICINFO.JSON").exists())
+                log.unlink()
