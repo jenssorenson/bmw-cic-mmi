@@ -38,16 +38,31 @@ def render():
     return script
 
 
-def package(out):
+def targeted():
+    common = render()
+    header = common[:common.index("stage PLATFORM_OK") + len("stage PLATFORM_OK")]
+    reports = common[common.index("stage REPORTS"):common.index("capture() {")]
+    reports = reports.replace("cat cp;", "cat cp dd od;")
+    script = header + "\n" + (HERE / "target.sh").read_text() + reports + "stage COMPLETE\n"
+    if len(script.encode()) > 8967:
+        raise ValueError("Target probe exceeds tested script length")
+    return script
+
+
+def package(out, target=False):
     out.mkdir(exist_ok=True, parents=True)
     archive = out / "CICINFO.zip"
+    readme = (HERE / "README.md").read_text()
+    if target:
+        readme = ((HERE / "TARGET.md").read_text() + "\n" +
+                  readme[readme.index("## Prepare"):readme.index("## Interpreting")])
     with ZipFile(archive, "w") as z:
         for name, data in {
-            "copie_scr.sh": transform(render().encode()),
+            "copie_scr.sh": transform((targeted() if target else render()).encode()),
             "CIC.TAG": b"CICINFO-USB-1\n",
             "PROFILES.CSV": (HERE / "profiles.csv").read_bytes(),
             "assess.py": (HERE / "assess.py").read_bytes(),
-            "README.TXT": (HERE / "README.md").read_bytes(),
+            "README.TXT": readme.encode(),
         }.items():
             z.writestr(ZipInfo(name), data)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
@@ -56,4 +71,4 @@ def package(out):
 
 
 if __name__ == "__main__":
-    package(Path(sys.argv[1]))
+    package(Path(sys.argv[1]), target="--target-hmi" in sys.argv[2:])

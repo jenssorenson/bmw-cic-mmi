@@ -185,3 +185,6 @@ https://github.com/jenssorenson/bmw-cic-mmi/blob/56ffa77b4c50db630d14301af2010a4
 A match is profile evidence only. Other DSP profiles remain unconfirmed.
 The helper cannot certify the active image, coding or hardware options.
 Keep all returned files private and clear them on the host before reuse.
+
+See [the separate V10 option](TARGET.md) for a bounded, named boot-image
+file read on the matching E70. The default V9 build does not enable it.
