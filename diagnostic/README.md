@@ -8,7 +8,7 @@ Do not use if that risk is unacceptable. No installation or coding is required.
 
 Use a single FAT32 partition on a USB stick or USB SD reader. An existing
 prepared card needs no reformatting. Reader support on the CIC is unverified.
-Keep at least 1 MiB free. Never combine this with another installer.
+Keep at least 70 MiB free. Never combine this with another installer.
 Compare the ZIP hash to CICINFO.zip.sha256 before extraction.
 
 * macOS — in Terminal run `shasum -a 256 CICINFO.zip`, then
@@ -39,7 +39,7 @@ unchanged. Encoding does not authenticate it. Keep the card under your control.
    COMPATIBILITY.TXT, valid CICINFO.JSON and a DIAGNOSTIC.LOG ending in
    COMPLETE. A light or elapsed time alone cannot confirm success. Missing or
    partial output is inconclusive. Archive results privately and remove all
-   four outputs on the computer before retrying. Never commit vehicle output.
+   four outputs and any DSP.BIN or HMI.BIN on the computer before retrying. Never commit vehicle output.
 
 ## Interpreting results
 
@@ -145,7 +145,7 @@ These values are not HmiMain build identifiers. No raw lines are saved.
 
 The USB script retains version 6 startup and version 7 file checks.
 Only explicit exclusions remain on the CIC. Release matching runs on the
-computer. The 7,000-byte build limit is an experiment, not a known CIC limit.
+computer. Version 8 used an experimental 7,000-byte limit. Version 9 uses the successful version 7 size as its ceiling.
 After COMPLETE, use a trusted local checkout or freshly extracted ZIP on the
 computer. Run the local copy of assess.py with Python 3 and the USB root
 as its argument. Never execute a script from returned media.
@@ -157,3 +157,31 @@ as its argument. Never execute a script from returned media.
 From a local ZIP extraction, omit diagnostic/ in these examples. The helper
 reads CICINFO.JSON, the completion marker and the local profile table. It
 prints evidence to the console and leaves all vehicle reports unchanged.
+
+## Version 9 single parked run
+
+Use only the diagnostic drive. Leave network adapters disconnected. No
+networking, remote shell or services are started. Address any battery warning
+before testing. This version adds two private, local firmware copies to the
+four reports when the corresponding files are accessible. Allow 70 MiB free.
+Treat returned files as proprietary. Do not upload, commit or execute them.
+
+After the existing checks, cat with exclusive shell redirection or cp as a
+fallback copies only dvd_dm642.bin to DSP.BIN and HmiMain to HMI.BIN.
+The additional image filesystem paths /ifs/usr/Hmi/bin/HmiMain and
+/proc/boot/usr/Hmi/bin/HmiMain are unverified candidates. Inputs must be
+readable regular files with a known positive size of at most 32 MiB each.
+Preexisting outputs block startup. Explicitly excluded builds skip copies.
+A copy error prevents COMPLETE. Unavailable files or commands can leave
+missing binaries even on completion. Neither FS0 nor live process memory,
+personal records or configuration files are copied.
+
+Run the trusted host helper as described above. It checks sizes, computes
+SHA-256 and looks for a single HMI build string. The stock DSP 4.05 check
+compares size, big-endian entry word and FNV-1a over unmodified bytes.
+The constants come from kImg in cpl/src/dsp/dspload/dspload.c at
+https://github.com/jenssorenson/bmw-cic-mmi/blob/56ffa77b4c50db630d14301af2010a4183eaaf69/cpl/src/dsp/dspload/dspload.c#L130-L133
+(GPLv3 source, factual parameters only). No DSP utility is included.
+A match is profile evidence only. Other DSP profiles remain unconfirmed.
+The helper cannot certify the active image, coding or hardware options.
+Keep all returned files private and clear them on the host before reuse.

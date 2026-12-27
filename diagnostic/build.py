@@ -33,7 +33,7 @@ def render():
     blocked = ["'" + hmi + "'" for hmi, (_, states) in table.items()
                if "unsupported" in states.values()]
     script = (HERE / "probe.sh").read_text().replace("@BLOCKED@", "|".join(blocked))
-    if not blocked or len(script.encode()) >= 7000:
+    if not blocked or len(script.encode()) > 8967:
         raise ValueError("Check safety exclusions and USB script size")
     return script
 

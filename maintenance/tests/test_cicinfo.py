@@ -36,6 +36,8 @@ class Probe(unittest.TestCase):
                        .replace("/proc/boot/HmiMain", str(root / "bootHmi"))
                        .replace("/mnt/EFS_RO/Hmi/bin/HmiMain", str(root / "efsHmi"))
                        .replace("/mnt/EFS_RO/DSP/dm642/dvd_dm642.bin", str(root / "altDsp"))
+                       .replace("/ifs/usr/Hmi/bin/HmiMain", str(root / "ifsHmi"))
+                       .replace("/proc/boot/usr/Hmi/bin/HmiMain", str(root / "procHmi"))
                        .replace("/usr/Hmi/bin/HmiMain", str(self.hmi))
                        .replace("/mnt/EFS_RO/DSP/DM642/dvd_dm642.bin", str(self.dsp))
                        .replace(next(x for x in raw.splitlines() if x.startswith("PATH=")),
@@ -221,10 +223,53 @@ class Probe(unittest.TestCase):
         self.assertEqual(r["l6_version"], "unknown")
 
     def test_compact_host_assessment(self):
-        self.assertLess((self.usb / "copie_scr.sh").stat().st_size, 7000)
+        self.assertLessEqual((self.usb / "copie_scr.sh").stat().st_size, 8967)
         self.assertNotIn("2026.12.16", self.script)
         command = [sys.executable, str(self.usb / "assess.py"), str(self.usb)]
         self.report()
         self.assertIn("2026.12.16 tested", subprocess.check_output(command, text=True))
         (self.usb / "DIAGNOSTIC.LOG").write_text("START\n")
         self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+
+    def test_v9_one_pass(self):
+        for tool in ("awk", "strings", "cksum", "wc"):
+            (self.bin / tool).unlink()
+        (self.bin / "cat").symlink_to(shutil.which("cat"))
+        self.hmi.rename(self.hmi.parent / "ifsHmi")
+        (self.hmi.parent / "L6Version.txt").write_bytes(b"M11431A\r\n")
+        self.assertEqual(self.invoke(), 0)
+        self.assertEqual((self.usb / "DSP.BIN").read_bytes(), self.dsp.read_bytes())
+        report = json.loads((self.usb / "CICINFO.JSON").read_text())
+        self.assertEqual(report["l6_version"], "M11431A")
+        self.assertEqual(report["hmi_file_build"], "unknown")
+        output = subprocess.check_output([sys.executable, str(self.usb / "assess.py"),
+                                          str(self.usb)], text=True)
+        self.assertIn(GOOD, output)
+        self.assertIn("DSP 4.05 stock profile unconfirmed", output)
+        self.assertNotIn("SECRET", output)
+        (self.usb / "DSP.BIN").write_bytes(b"partial")
+        with self.assertRaises(SystemExit):
+            assess.inspect_files(self.usb, report)
+
+    def test_v9_excluded(self):
+        (self.bin / "cat").symlink_to(shutil.which("cat"))
+        self.hmi.write_text(BAD)
+        self.assertEqual(self.invoke(), 0)
+        self.assertFalse(list(self.usb.glob("*.BIN")))
+
+    def test_v9_copy_failed(self):
+        self.stub("cp", "exit 1")
+        self.assertNotEqual(self.invoke(), 0)
+        self.assertNotIn("COMPLETE", (self.usb / "DIAGNOSTIC.LOG").read_text())
+
+    def test_v9_cp_only(self):
+        (self.bin / "cp").symlink_to(shutil.which("cp"))
+        self.hmi.unlink()
+        self.assertEqual(self.invoke(), 0)
+        self.assertEqual((self.usb / "DSP.BIN").read_bytes(), self.dsp.read_bytes())
+        self.assertFalse((self.usb / "HMI.BIN").exists())
+
+    def test_v9_existing_capture(self):
+        (self.usb / "DSP.BIN").write_bytes(b"old")
+        self.assertNotEqual(self.invoke(), 0)
+        self.assertEqual((self.usb / "DSP.BIN").read_bytes(), b"old")

@@ -20,7 +20,7 @@ set -f
 [ "$found" = yes ] || exit 1
 read mark < CIC.TAG || exit 1
 [ "$mark" = CICINFO-USB-1 ] || exit 1
-for f in DIAGNOSTIC.LOG CICINFO.TXT CICINFO.JSON COMPATIBILITY.TXT; do
+for f in DIAGNOSTIC.LOG CICINFO.TXT CICINFO.JSON COMPATIBILITY.TXT DSP.BIN HMI.BIN; do
     [ ! -e "$f" ] || exit 3
 done
 set -C
@@ -75,7 +75,7 @@ choose_file() {
     done
     echo unknown
 }
-h=$(choose_file "$h" /proc/boot/HmiMain /mnt/EFS_RO/Hmi/bin/HmiMain)
+h=$(choose_file "$h" /proc/boot/HmiMain /ifs/usr/Hmi/bin/HmiMain /proc/boot/usr/Hmi/bin/HmiMain /mnt/EFS_RO/Hmi/bin/HmiMain)
 d=$(choose_file "$d" /mnt/EFS_RO/DSP/dm642/dvd_dm642.bin)
 fingerprint() {
     [ "$1" != unknown ] || return
@@ -114,19 +114,22 @@ ram=unknown
 storage=unknown
 l6=unknown
 hb=unknown
+allowed=no
 case "$build" in
     @BLOCKED@) ;;
     *)
+        allowed=yes
         # Read only the first line and accept specific software ID formats.
         v=
         if [ -f /etc/L6Version.txt ]; then
             read -r v < /etc/L6Version.txt
+            v=${v%%[!A-Za-z0-9]*}
             case "$v" in [A-Z][0-9][0-9][0-9][0-9][0-9][A-Z]) l6=$v;; esac
         fi
         v=
         if [ -f /mnt/hbdata/.version ]; then
             read -r v < /mnt/hbdata/.version
-            prefix=${v%%|*}
+            prefix=${v%%[!A-Za-z0-9_]*}
             case "$prefix" in *_[a-z][a-z]) prefix=${prefix%_??};; esac
             case "$prefix" in
                 LxH_[A-Z]_[A-Z][0-9][0-9][0-9][0-9][0-9][A-Z]_CL*)
@@ -173,7 +176,7 @@ field hmi_readable_path "$h"
 field dsp_readable_path "$d"
 field l6_version "$l6"
 field hbdata_build "$hb"
-for tool in cksum wc ls strings awk pidin df; do
+for tool in cksum wc ls strings awk pidin df cat cp; do
     if command -v "$tool" >/dev/null 2>&1 || type "$tool" >/dev/null 2>&1; then
         field "tool_$tool" available
     else
@@ -201,4 +204,19 @@ echo "HmiMain $build" >> COMPATIBILITY.TXT || exit 4
 echo "DSP bytes observed $ds" >> COMPATIBILITY.TXT || exit 4
 echo '}' >> CICINFO.JSON || exit 4
 echo 'Run assess.py on the computer for release profiles. Size alone cannot verify firmware.' >> COMPATIBILITY.TXT || exit 4
+capture() {
+    [ "$allowed" = yes ] && [ "$1" != unknown ] || return 0
+    case "$2" in unknown|0|?????????*) return 0;; esac
+    [ "$2" -le 33554432 ] || return 0
+    if type cat >/dev/null 2>&1; then
+        cat "$1" > "$3" || exit 4
+    elif type cp >/dev/null 2>&1; then
+        cp "$1" "$3" || exit 4
+    else
+        return 0
+    fi
+    stage "$3 COPIED"
+}
+capture "$d" "$ds" DSP.BIN
+capture "$h" "$hs" HMI.BIN
 stage COMPLETE
