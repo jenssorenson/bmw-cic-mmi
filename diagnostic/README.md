@@ -72,9 +72,9 @@ uses relative, non-clobbering output. It assumes a genuine FAT mount and
 trusted system utilities. No paths are supplied by the user. Shell builtins
 control flow and write fixed report names. Standard errors go to /dev/null.
 uname reads platform details. cksum or wc reads the two files. strings and
-awk filter HMI text in memory. For recognized supported profiles, pidin info
+awk filter HMI text in memory. Unless explicitly unsupported, pidin info
 and df -k report only selected CPU, free memory and hbdebug free space fields.
-Unknown and unsupported profiles skip these optional queries. No raw command
+Explicitly unsupported profiles skip these optional queries. No raw command
 output, logs, private records, FS0, temporary files, global sync, remount,
 service actions, DSP helpers or installer code are requested. Utility internals
 and QNX shell behavior remain unverified. A write failure can leave partial
@@ -122,3 +122,21 @@ On QNX, HB_SH7785 requires a successful uname -p returning exactly shle.
 The report records machine and architecture separately. Earlier generic
 SuperH matches remain unchanged. Passing this gate permits diagnostic reads
 only. It establishes neither the CIC hardware tier nor CarPlay compatibility.
+
+## Version 7 file and tool checks
+
+After platform validation the probe reports the first readable regular file
+at each original path or a fixed alternative. /proc/boot/HmiMain,
+/mnt/EFS_RO/Hmi/bin/HmiMain and the lowercase dm642 directory are candidate
+locations only. No recursive search or flash image access. A readable file
+does not establish which version is running. If cksum and wc fail, ls -lnL
+or ls -l supplies a numeric file length only for a regular file listing.
+Shell command lookup reports availability, not successful execution.
+
+Unless a profile explicitly excludes the unit, the probe now attempts
+memory and disk summaries even with an unknown build. It filters first-line
+software identifiers from /etc/L6Version.txt and /mnt/hbdata/.version
+(paths from com/instmenu/src/instmenu.c at base 56ffa77, example formats
+from upstream issue 250). Only a letter, five digits and a letter or a
+recognized LxH build prefix through its numeric changelist are retained.
+These values are not HmiMain build identifiers. No raw lines are saved.

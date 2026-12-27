@@ -31,11 +31,16 @@ class Probe(unittest.TestCase):
         raw = build.transform((self.usb / "copie_scr.sh").read_bytes()).decode()
         self.assertEqual(raw, build.render())
         self.script = (raw.replace("/fs/", str(root) + "/fs/").replace("/mnt/usb", str(root) + "/usb").replace("/mnt/umass", str(root) + "/umass")
+                       .replace("/etc/L6Version.txt", str(root / "L6Version.txt"))
+                       .replace("/mnt/hbdata/.version", str(root / "hbversion"))
+                       .replace("/proc/boot/HmiMain", str(root / "bootHmi"))
+                       .replace("/mnt/EFS_RO/Hmi/bin/HmiMain", str(root / "efsHmi"))
+                       .replace("/mnt/EFS_RO/DSP/dm642/dvd_dm642.bin", str(root / "altDsp"))
                        .replace("/usr/Hmi/bin/HmiMain", str(self.hmi))
                        .replace("/mnt/EFS_RO/DSP/DM642/dvd_dm642.bin", str(self.dsp))
                        .replace(next(x for x in raw.splitlines() if x.startswith("PATH=")),
                                 "PATH=" + str(self.bin)))
-        for cmd in ("strings", "awk", "wc", "cksum"):
+        for cmd in ("strings", "awk", "wc", "cksum", "ls"):
             (self.bin / cmd).symlink_to(shutil.which(cmd))
         self.stub("uname", 'case "$1" in -s) echo QNX;; -m) echo shle;; -p) echo sh;; -r) echo 6.3.2;; esac')
         self.stub("pidin", 'echo SH7785; echo FreeMem: 32M; echo SECRET')
@@ -186,3 +191,28 @@ class Probe(unittest.TestCase):
                 self.assertTrue(log.read_text().endswith("STOP ARCH\n"))
                 self.assertFalse((self.usb / "CICINFO.JSON").exists())
                 log.unlink()
+
+    def test_v7_limited_tools(self):
+        root = self.hmi.parent
+        self.hmi.rename(root / "bootHmi")
+        self.dsp.rename(root / "altDsp")
+        for tool in ("cksum", "wc", "awk", "strings"):
+            (self.bin / tool).unlink()
+        (root / "L6Version.txt").write_text("M11431A\nSECRET")
+        (root / "hbversion").write_text("LxH_U_I09471A_CL34325_us|SECRET")
+        r = self.report()
+        self.assertEqual(r["l6_version"], "M11431A")
+        self.assertEqual(r["hbdata_build"], "LxH_U_I09471A_CL34325")
+        self.assertEqual(r["dsp_bytes"], "2363004")
+        self.assertEqual(r["tool_cksum"], "unavailable")
+        self.assertEqual(r["tool_ls"], "available")
+        self.assertEqual(r["free_ram"], "32M")
+        self.assertEqual(r["hbdebug_free_kib"], "200")
+        self.assertEqual(r["hmi_readable_path"], str(root / "bootHmi"))
+
+    def test_version_filter(self):
+        (self.hmi.parent / "L6Version.txt").write_text("SECRET")
+        (self.hmi.parent / "hbversion").write_text("LxH_U_I09471A_CL34325|SECRET")
+        r = self.report()
+        self.assertEqual(r["hbdata_build"], "LxH_U_I09471A_CL34325")
+        self.assertEqual(r["l6_version"], "unknown")

@@ -65,10 +65,26 @@ esac
 stage PLATFORM_OK
 h=/usr/Hmi/bin/HmiMain
 d=/mnt/EFS_RO/DSP/DM642/dvd_dm642.bin
+# Fixed candidate paths only. Never walk directories or read flash devices.
+choose_file() {
+    for path in "$@"; do
+        if [ -f "$path" ] && [ -r "$path" ]; then
+            echo "$path"
+            return
+        fi
+    done
+    echo unknown
+}
+h=$(choose_file "$h" /proc/boot/HmiMain /mnt/EFS_RO/Hmi/bin/HmiMain)
+d=$(choose_file "$d" /mnt/EFS_RO/DSP/dm642/dvd_dm642.bin)
 fingerprint() {
+    [ "$1" != unknown ] || return
     [ -f "$1" ] || return
     pair=$(cksum < "$1") && { echo "$pair"; return; }
-    bytes=$(wc -c < "$1") && echo "unknown $bytes"
+    bytes=$(wc -c < "$1") && { echo "unknown $bytes"; return; }
+    listing=$(ls -lnL "$1") || listing=$(ls -l "$1") || return
+    set -- $listing
+    case "$1" in -*) echo "unknown $5";; esac
 }
 number() {
     case "$1" in ''|*[!0-9]*) echo unknown;; *) echo "$1";; esac
@@ -82,7 +98,7 @@ dc=$(number "$1")
 ds=$(number "$2")
 stage DSP_CHECKED
 build=unknown
-if [ -f "$h" ]; then
+if [ "$h" != unknown ]; then
     candidate=$(strings "$h" | awk '
     match($0,/CIC_L[56]_[A-Za-z0-9]+ B[0-9]+-[0-9]+-[0-9]+[A-Z]+ Build [0-9]+/) {
         v=substr($0,RSTART,RLENGTH)
@@ -103,13 +119,51 @@ case "$os" in ''|*[!0-9.]*) os=unknown;; esac
 cpu=unknown
 ram=unknown
 storage=unknown
+l6=unknown
+hb=unknown
 case "$a $b $c" in
-    *unsupported*|'unknown unknown unknown') ;;
+    *unsupported*) ;;
     *)
-        info=$(pidin info)
-        cpu=$(echo "$info" | awk 'match($0,/SH[0-9][0-9][0-9][0-9]/){print substr($0,RSTART,6);exit}')
-        ram=$(echo "$info" | awk '/^FreeMem:/ && $2 ~ /^[0-9.]+[KMG]$/ {print $2;exit}')
-        storage=$(number "$(df -k /mnt/hbdebug | awk '$NF=="/mnt/hbdebug" {print $4}')")
+        # Read only the first line and accept specific software ID formats.
+        v=
+        if [ -f /etc/L6Version.txt ]; then
+            read -r v < /etc/L6Version.txt
+            case "$v" in [A-Z][0-9][0-9][0-9][0-9][0-9][A-Z]) l6=$v;; esac
+        fi
+        v=
+        if [ -f /mnt/hbdata/.version ]; then
+            read -r v < /mnt/hbdata/.version
+            prefix=${v%%|*}
+            case "$prefix" in *_[a-z][a-z]) prefix=${prefix%_??};; esac
+            case "$prefix" in
+                LxH_[A-Z]_[A-Z][0-9][0-9][0-9][0-9][0-9][A-Z]_CL*)
+                    cl=${prefix##*_CL}
+                    case "$cl" in ''|*[!0-9]*|?????????*) ;; *) hb=$prefix;; esac ;;
+            esac
+        fi
+        info=$(pidin info) || info=
+        set -- $info
+        while [ "$#" -gt 0 ]; do
+            case "$1" in
+                SH[0-9][0-9][0-9][0-9]) cpu=$1;;
+                FreeMem:)
+                    value=${2%%/*}
+                    case "$value" in
+                        *[!0-9.KMG]*) ;;
+                        [0-9]*[KMG]) ram=$value;;
+                    esac ;;
+            esac
+            shift
+        done
+        disk=$(df -k /mnt/hbdebug) || disk=
+        set -- $disk
+        while [ "$#" -ge 6 ]; do
+            if [ "$6" = /mnt/hbdebug ]; then
+                storage=$(number "$4")
+                break
+            fi
+            shift
+        done
         ;;
 esac
 stage REPORTS
@@ -122,6 +176,17 @@ field() {
     sep=','
 }
 field hardware unknown
+field hmi_readable_path "$h"
+field dsp_readable_path "$d"
+field l6_version "$l6"
+field hbdata_build "$hb"
+for tool in cksum wc ls strings awk pidin df; do
+    if command -v "$tool" >/dev/null 2>&1 || type "$tool" >/dev/null 2>&1; then
+        field "tool_$tool" available
+    else
+        field "tool_$tool" unavailable
+    fi
+done
 field hmi_file_build "$build"
 field hmi_bytes "$hs"
 field hmi_cksum "$hc"
