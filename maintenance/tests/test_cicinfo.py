@@ -58,7 +58,7 @@ class Probe(unittest.TestCase):
         self.assertEqual(self.invoke(), 0)
         for name in ("CICINFO.JSON", "CICINFO.TXT", "COMPATIBILITY.TXT", "DIAGNOSTIC.LOG"):
             self.assertNotIn("SECRET", (self.usb / name).read_text())
-        self.assertEqual((self.usb / "DIAGNOSTIC.LOG").read_text(), "START\nCOMPLETE\n")
+        self.assertEqual((self.usb / "DIAGNOSTIC.LOG").read_text(), "START\nPLATFORM_OK\nHMI_CHECKED\nDSP_CHECKED\nREPORTS\nCOMPLETE\n")
         return json.loads((self.usb / "CICINFO.JSON").read_text())
 
     def test_known(self):
@@ -98,7 +98,7 @@ class Probe(unittest.TestCase):
         self.assertNotIn("COMPLETE", (self.usb / "DIAGNOSTIC.LOG").read_text())
 
     def test_interruption(self):
-        self.script = self.script.replace("h=/", "exit 9\nh=/", 1)
+        self.script = self.script.replace("stage PLATFORM_OK", "exit 9", 1)
         self.assertEqual(self.invoke(), 9)
         self.assertNotEqual(self.invoke(), 0)
         self.assertEqual((self.usb / "DIAGNOSTIC.LOG").read_text(), "START\n")
@@ -120,3 +120,14 @@ class Probe(unittest.TestCase):
         self.usb.rename(old)
         self.usb = old
         self.assertEqual(self.report()["2026.12.16"], "tested")
+
+    def test_no_printf_or_extra_descriptors(self):
+        self.assertNotIn("printf", self.script)
+        self.assertNotRegex(self.script, r"[3-9]>|>&[3-9]")
+        self.assertEqual(self.report()["architecture"], "shle")
+
+    def test_empty_log_protected(self):
+        log = self.usb / "DIAGNOSTIC.LOG"
+        log.touch()
+        self.assertNotEqual(self.invoke(), 0)
+        self.assertEqual(log.read_bytes(), b"")

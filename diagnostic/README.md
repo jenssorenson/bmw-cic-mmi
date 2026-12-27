@@ -85,3 +85,13 @@ The existing aa/tools/encdec_sh.py host encoder is used as in cpl/tools/build.py
 at jenssorenson/bmw-cic-mmi commit 56ffa77b4c50db630d14301af2010a4183eaaf69.
 See aa/LICENSE.md (PolyForm Noncommercial 1.0.0), cpl/LICENSE and NOTICE.
 No upstream executable or encoder source is shipped. Personal experimental use.
+
+## Version 3 logging
+
+Each echo opens and closes its USB file. No printf or extra persistent file
+descriptors are needed. START confirms the first write. PLATFORM_OK confirms
+the platform checks passed. HMI_CHECKED and DSP_CHECKED mean the respective
+fingerprint attempts returned, including when a file was absent. REPORTS
+precedes report creation. Only COMPLETE plus valid reports indicates success.
+An empty log cannot distinguish shell failure from interrupted writes or
+unflushed media. Archive and clear old reports on the computer before retrying.

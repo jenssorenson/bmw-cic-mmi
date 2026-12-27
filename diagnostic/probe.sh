@@ -23,21 +23,24 @@ for f in DIAGNOSTIC.LOG CICINFO.TXT CICINFO.JSON COMPATIBILITY.TXT; do
     [ ! -e "$f" ] || exit 3
 done
 set -C
-exec 3>DIAGNOSTIC.LOG || exit 4
-printf "START\n" >&3 || exit 4
+echo START > DIAGNOSTIC.LOG || exit 4
+stage() {
+    echo "$1" >> DIAGNOSTIC.LOG || exit 4
+}
 stop_platform() {
-    printf 'STOP %s\n' "$1" >&3
+    stage "STOP $1"
     exit 2
 }
 [ "$(uname -s)" = QNX ] || stop_platform OS
 arch=$(uname -m)
 case "$arch" in sh|sh4|SH4|SH|shle|sh4le) ;; *) stop_platform ARCH;; esac
+stage PLATFORM_OK
 h=/usr/Hmi/bin/HmiMain
 d=/mnt/EFS_RO/DSP/DM642/dvd_dm642.bin
 fingerprint() {
     [ -f "$1" ] || return
-    pair=$(cksum < "$1") && { printf '%s\n' "$pair"; return; }
-    bytes=$(wc -c < "$1") && printf 'unknown %s\n' "$bytes"
+    pair=$(cksum < "$1") && { echo "$pair"; return; }
+    bytes=$(wc -c < "$1") && echo "unknown $bytes"
 }
 number() {
     case "$1" in ''|*[!0-9]*) echo unknown;; *) echo "$1";; esac
@@ -45,9 +48,11 @@ number() {
 set -- $(fingerprint "$h")
 hc=$(number "$1")
 hs=$(number "$2")
+stage HMI_CHECKED
 set -- $(fingerprint "$d")
 dc=$(number "$1")
 ds=$(number "$2")
+stage DSP_CHECKED
 build=unknown
 if [ -f "$h" ]; then
     candidate=$(strings "$h" | awk '
@@ -74,18 +79,19 @@ case "$a $b $c" in
     *unsupported*|'unknown unknown unknown') ;;
     *)
         info=$(pidin info)
-        cpu=$(printf '%s\n' "$info" | awk 'match($0,/SH[0-9][0-9][0-9][0-9]/){print substr($0,RSTART,6);exit}')
-        ram=$(printf '%s\n' "$info" | awk '/^FreeMem:/ && $2 ~ /^[0-9.]+[KMG]$/ {print $2;exit}')
+        cpu=$(echo "$info" | awk 'match($0,/SH[0-9][0-9][0-9][0-9]/){print substr($0,RSTART,6);exit}')
+        ram=$(echo "$info" | awk '/^FreeMem:/ && $2 ~ /^[0-9.]+[KMG]$/ {print $2;exit}')
         storage=$(number "$(df -k /mnt/hbdebug | awk '$NF=="/mnt/hbdebug" {print $4}')")
         ;;
 esac
-exec 4>CICINFO.TXT 5>CICINFO.JSON 6>COMPATIBILITY.TXT || exit 4
-printf '{\n' >&5 || exit 4
+stage REPORTS
+echo "CICINFO" > CICINFO.TXT || exit 4
+echo '{' > CICINFO.JSON || exit 4
 sep=
 field() {
-    printf '%s = %s\n' "$1" "$2" >&4 || exit 4
-    printf '%s  "%s": "%s"' "$sep" "$1" "$2" >&5 || exit 4
-    sep=', '
+    echo "$1 = $2" >> CICINFO.TXT || exit 4
+    echo "$sep  \"$1\": \"$2\"" >> CICINFO.JSON || exit 4
+    sep=','
 }
 field hardware unknown
 field hmi_file_build "$build"
@@ -103,15 +109,16 @@ for key in software_part hardware_part coding_index display_resolution audio mic
     field "$key" unknown
 done
 field compatibility unknown
-printf 'Vehicle compatibility unknown. File profiles only.\nHmiMain %s\nDSP bytes observed %s expected %s\n' "$build" "$ds" "$expected" >&6 || exit 4
+echo 'Vehicle compatibility unknown. File profiles only.' > COMPATIBILITY.TXT || exit 4
+echo "HmiMain $build" >> COMPATIBILITY.TXT || exit 4
+echo "DSP bytes observed $ds expected $expected" >> COMPATIBILITY.TXT || exit 4
 assess() {
     status=$2
     if [ "$status" != unsupported ] && [ "$ds" != "$expected" ]; then status=unknown; fi
     field "$1" "$status"
-    printf '%s profile %s\n' "$1" "$status" >&6 || exit 4
+    echo "$1 profile $status" >> COMPATIBILITY.TXT || exit 4
 }
 @ASSESS@
-printf "\n}\n" >&5 || exit 4
-printf 'See PROFILES.CSV for upstream commits. Size cannot verify DSP identity or active firmware.\n' >&6 || exit 4
-exec 4>&- 5>&- 6>&-
-printf 'COMPLETE\n' >&3 || exit 4
+echo '}' >> CICINFO.JSON || exit 4
+echo 'See PROFILES.CSV for upstream commits. Size cannot verify DSP identity or active firmware.' >> COMPATIBILITY.TXT || exit 4
+stage COMPLETE
