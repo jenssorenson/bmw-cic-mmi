@@ -37,7 +37,7 @@ class Probe(unittest.TestCase):
                                 "PATH=" + str(self.bin)))
         for cmd in ("strings", "awk", "wc", "cksum"):
             (self.bin / cmd).symlink_to(shutil.which(cmd))
-        self.stub("uname", 'case "$1" in -s) echo QNX;; -m) echo shle;; -r) echo 6.3.2;; esac')
+        self.stub("uname", 'case "$1" in -s) echo QNX;; -m) echo shle;; -p) echo sh;; -r) echo 6.3.2;; esac')
         self.stub("pidin", 'echo SH7785; echo FreeMem: 32M; echo SECRET')
         self.stub("df", 'echo disk 300 100 200 33% /mnt/hbdebug')
         self.hmi.write_bytes(b"SECRET\0" + GOOD.encode() + b"\0")
@@ -58,7 +58,7 @@ class Probe(unittest.TestCase):
         self.assertEqual(self.invoke(), 0)
         for name in ("CICINFO.JSON", "CICINFO.TXT", "COMPATIBILITY.TXT", "DIAGNOSTIC.LOG"):
             self.assertNotIn("SECRET", (self.usb / name).read_text())
-        self.assertEqual((self.usb / "DIAGNOSTIC.LOG").read_text(), "START\nPLATFORM_OK\nHMI_CHECKED\nDSP_CHECKED\nREPORTS\nCOMPLETE\n")
+        self.assertEqual((self.usb / "DIAGNOSTIC.LOG").read_text(), "START\nUNAME_M shle\nUNAME_P sh\nPLATFORM_OK\nHMI_CHECKED\nDSP_CHECKED\nREPORTS\nCOMPLETE\n")
         return json.loads((self.usb / "CICINFO.JSON").read_text())
 
     def test_known(self):
@@ -101,7 +101,7 @@ class Probe(unittest.TestCase):
         self.script = self.script.replace("stage PLATFORM_OK", "exit 9", 1)
         self.assertEqual(self.invoke(), 9)
         self.assertNotEqual(self.invoke(), 0)
-        self.assertEqual((self.usb / "DIAGNOSTIC.LOG").read_text(), "START\n")
+        self.assertEqual((self.usb / "DIAGNOSTIC.LOG").read_text(), "START\nUNAME_M shle\nUNAME_P sh\n")
 
     def test_wrong_device(self):
         (self.usb / "CIC.TAG").unlink()
@@ -146,3 +146,26 @@ class Probe(unittest.TestCase):
         self.usb.rename(other)
         self.usb = other
         self.assertEqual(self.report()["2026.12.16"], "tested")
+
+    def test_arch_diagnostics(self):
+        for command, expected in [
+            ("echo SH7785", "SH7785"),
+            ("exit 0", "EMPTY"),
+            ("echo shle; exit 7", "ERROR 7"),
+            ("echo bad; echo SECRET", "REDACTED"),
+            ("echo " + "x" * 33, "REDACTED"),
+        ]:
+            with self.subTest(command=command):
+                self.stub("uname", 'case "$1" in -s) echo QNX;; -m) ' + command +
+                          ';; -p) echo shle;; esac')
+                self.assertEqual(self.invoke(), 2)
+                log = self.usb / "DIAGNOSTIC.LOG"
+                self.assertEqual(log.read_text(),
+                                 f"START\nUNAME_M {expected}\nUNAME_P shle\nSTOP ARCH\n")
+                self.assertFalse((self.usb / "CICINFO.JSON").exists())
+                log.unlink()
+
+    def test_optional_processor_unavailable(self):
+        self.stub("uname", 'case "$1" in -s) echo QNX;; -m) echo shle;; -p) exit 1;; esac')
+        self.assertEqual(self.invoke(), 0)
+        self.assertIn("UNAME_P ERROR 1\nPLATFORM_OK", (self.usb / "DIAGNOSTIC.LOG").read_text())

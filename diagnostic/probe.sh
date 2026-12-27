@@ -33,7 +33,25 @@ stop_platform() {
     exit 2
 }
 [ "$(uname -s)" = QNX ] || stop_platform OS
-arch=$(uname -m)
+# Limit platform output to short, single-line identifiers. Never log stderr.
+record_id() {
+    case "$2" in
+        '') stage "$1 EMPTY" ;;
+        *[!A-Za-z0-9._+/-]*|?????????????????????????????????*) stage "$1 REDACTED" ;;
+        *) stage "$1 $2" ;;
+    esac
+}
+if arch=$(uname -m); then
+    record_id UNAME_M "$arch"
+else
+    stage "UNAME_M ERROR $?"
+    arch=
+fi
+if processor=$(uname -p); then
+    record_id UNAME_P "$processor"
+else
+    stage "UNAME_P ERROR $?"
+fi
 case "$arch" in sh|sh4|SH4|SH|shle|sh4le) ;; *) stop_platform ARCH;; esac
 stage PLATFORM_OK
 h=/usr/Hmi/bin/HmiMain

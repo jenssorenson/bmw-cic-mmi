@@ -105,3 +105,13 @@ Both package files and the marker are still required. Disabling wildcard
 expansion in host tests reproduces a silent exit in v3 and succeeds on those
 two tested paths in v4. This does not establish how the E70 lists mounts or
 whether the launcher ran. No additional vehicle data is collected.
+
+## Version 5 architecture diagnostics
+
+After QNX identification, DIAGNOSTIC.LOG records UNAME_M (uname -m) and
+UNAME_P (uname -p). Each shows the returned identifier, EMPTY, ERROR with
+the exit status, or REDACTED for unexpected characters or over 32 bytes.
+Only letters, digits and . _ + / - are allowed. No hostname or raw errors
+are requested for logging. The processor response is informational only.
+A failed or unrecognized machine check still ends at STOP ARCH before
+firmware reads. In that case only DIAGNOSTIC.LOG is expected.
