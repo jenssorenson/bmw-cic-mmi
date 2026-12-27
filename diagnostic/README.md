@@ -20,7 +20,7 @@ Compare the ZIP hash to CICINFO.zip.sha256 before extraction.
   Use Safely Remove Hardware.
 
 Adjust the mount path for your computer. Verify copie_scr.sh, CIC.TAG,
-PROFILES.CSV and README.TXT are directly at the root. Keep the encoded script
+PROFILES.CSV, assess.py and README.TXT are directly at the root. Keep the encoded script
 unchanged. Encoding does not authenticate it. Keep the card under your control.
 
 ## Parked test
@@ -140,3 +140,20 @@ software identifiers from /etc/L6Version.txt and /mnt/hbdata/.version
 from upstream issue 250). Only a letter, five digits and a letter or a
 recognized LxH build prefix through its numeric changelist are retained.
 These values are not HmiMain build identifiers. No raw lines are saved.
+
+## Version 8 host assessment
+
+The USB script retains version 6 startup and version 7 file checks.
+Only explicit exclusions remain on the CIC. Release matching runs on the
+computer. The 7,000-byte build limit is an experiment, not a known CIC limit.
+After COMPLETE, use a trusted local checkout or freshly extracted ZIP on the
+computer. Run the local copy of assess.py with Python 3 and the USB root
+as its argument. Never execute a script from returned media.
+
+* Linux — `python3 diagnostic/assess.py /media/$USER/CICINFO`
+* macOS — `python3 diagnostic/assess.py /Volumes/CICINFO`
+* Windows — `py diagnostic/assess.py E:/`
+
+From a local ZIP extraction, omit diagnostic/ in these examples. The helper
+reads CICINFO.JSON, the completion marker and the local profile table. It
+prints evidence to the console and leaves all vehicle reports unchanged.

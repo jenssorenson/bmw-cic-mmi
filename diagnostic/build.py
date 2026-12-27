@@ -30,13 +30,12 @@ def render():
         states[tag] = state
     if list(releases) != ["2026.12.16", "2026.12.19-pr2", "2026.12.19-pr3dev"]:
         raise ValueError("Update template for new releases")
-    cases = []
-    for hmi, (sizes, states) in table.items():
-        assignments = " ".join(f"{k}={states.get(t, 'unknown')}" for k, t in zip("abc", releases))
-        cases.append(f"    '{hmi}') expected={next(iter(sizes))}; {assignments} ;;")
-    checks = [f'assess {t} "${k}"' for k, t in zip("abc", releases)]
-    return ((HERE / "probe.sh").read_text().replace("@PROFILES@", "\n".join(cases))
-            .replace("@ASSESS@", "\n".join(checks)))
+    blocked = ["'" + hmi + "'" for hmi, (_, states) in table.items()
+               if "unsupported" in states.values()]
+    script = (HERE / "probe.sh").read_text().replace("@BLOCKED@", "|".join(blocked))
+    if not blocked or len(script.encode()) >= 7000:
+        raise ValueError("Check safety exclusions and USB script size")
+    return script
 
 
 def package(out):
@@ -47,6 +46,7 @@ def package(out):
             "copie_scr.sh": transform(render().encode()),
             "CIC.TAG": b"CICINFO-USB-1\n",
             "PROFILES.CSV": (HERE / "profiles.csv").read_bytes(),
+            "assess.py": (HERE / "assess.py").read_bytes(),
             "README.TXT": (HERE / "README.md").read_bytes(),
         }.items():
             z.writestr(ZipInfo(name), data)

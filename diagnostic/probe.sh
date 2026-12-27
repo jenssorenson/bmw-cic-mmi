@@ -107,13 +107,6 @@ if [ "$h" != unknown ]; then
     } END {if(!bad) print b}')
     case "$candidate" in CIC_L*) build="$candidate";; esac
 fi
-a=unknown
-b=unknown
-c=unknown
-expected=unknown
-case "$build" in
-@PROFILES@
-esac
 os=$(uname -r)
 case "$os" in ''|*[!0-9.]*) os=unknown;; esac
 cpu=unknown
@@ -121,8 +114,8 @@ ram=unknown
 storage=unknown
 l6=unknown
 hb=unknown
-case "$a $b $c" in
-    *unsupported*) ;;
+case "$build" in
+    @BLOCKED@) ;;
     *)
         # Read only the first line and accept specific software ID formats.
         v=
@@ -205,14 +198,7 @@ done
 field compatibility unknown
 echo 'Vehicle compatibility unknown. File profiles only.' > COMPATIBILITY.TXT || exit 4
 echo "HmiMain $build" >> COMPATIBILITY.TXT || exit 4
-echo "DSP bytes observed $ds expected $expected" >> COMPATIBILITY.TXT || exit 4
-assess() {
-    status=$2
-    if [ "$status" != unsupported ] && [ "$ds" != "$expected" ]; then status=unknown; fi
-    field "$1" "$status"
-    echo "$1 profile $status" >> COMPATIBILITY.TXT || exit 4
-}
-@ASSESS@
+echo "DSP bytes observed $ds" >> COMPATIBILITY.TXT || exit 4
 echo '}' >> CICINFO.JSON || exit 4
-echo 'See PROFILES.CSV for upstream commits. Size cannot verify DSP identity or active firmware.' >> COMPATIBILITY.TXT || exit 4
+echo 'Run assess.py on the computer for release profiles. Size alone cannot verify firmware.' >> COMPATIBILITY.TXT || exit 4
 stage COMPLETE

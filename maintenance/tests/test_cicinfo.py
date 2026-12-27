@@ -10,7 +10,7 @@ import unittest
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from diagnostic import build
+from diagnostic import build, assess
 
 GOOD = "CIC_L6_1107 B1107-501-1123S Build 46"
 BAD = "CIC_L6_Release B0903-500-0846A Build 43"
@@ -64,7 +64,10 @@ class Probe(unittest.TestCase):
         for name in ("CICINFO.JSON", "CICINFO.TXT", "COMPATIBILITY.TXT", "DIAGNOSTIC.LOG"):
             self.assertNotIn("SECRET", (self.usb / name).read_text())
         self.assertEqual((self.usb / "DIAGNOSTIC.LOG").read_text(), "START\nUNAME_M shle\nUNAME_P sh\nPLATFORM_OK\nHMI_CHECKED\nDSP_CHECKED\nREPORTS\nCOMPLETE\n")
-        return json.loads((self.usb / "CICINFO.JSON").read_text())
+        report = json.loads((self.usb / "CICINFO.JSON").read_text())
+        results = assess.assess(report, self.usb / "PROFILES.CSV")
+        report.update({tag: values[0] for tag, values in results.items()})
+        return report
 
     def test_known(self):
         r = self.report()
@@ -216,3 +219,12 @@ class Probe(unittest.TestCase):
         r = self.report()
         self.assertEqual(r["hbdata_build"], "LxH_U_I09471A_CL34325")
         self.assertEqual(r["l6_version"], "unknown")
+
+    def test_compact_host_assessment(self):
+        self.assertLess((self.usb / "copie_scr.sh").stat().st_size, 7000)
+        self.assertNotIn("2026.12.16", self.script)
+        command = [sys.executable, str(self.usb / "assess.py"), str(self.usb)]
+        self.report()
+        self.assertIn("2026.12.16 tested", subprocess.check_output(command, text=True))
+        (self.usb / "DIAGNOSTIC.LOG").write_text("START\n")
+        self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
